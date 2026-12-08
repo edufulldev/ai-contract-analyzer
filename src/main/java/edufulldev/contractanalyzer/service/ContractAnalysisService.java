@@ -2,6 +2,7 @@ package edufulldev.contractanalyzer.service;
 
 import edufulldev.contractanalyzer.domain.enums.RiskLevel;
 import edufulldev.contractanalyzer.dto.analysis.ContractAnalysisResponse;
+import edufulldev.contractanalyzer.exception.ResourceNotFoundException;
 import edufulldev.contractanalyzer.mapper.ContractAnalysisMapper;
 import edufulldev.contractanalyzer.repository.ContractAnalysisRepository;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.UUID;
 
 @Slf4j
@@ -28,26 +28,30 @@ public class ContractAnalysisService {
 
         return analysisRepository.findById(id)
                 .map(analysisMapper::toResponse)
-                .orElseThrow(() -> new NoSuchElementException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Analysis not found with ID: " + id
                 ));
     }
+
     public Page<ContractAnalysisResponse> findAll(Pageable pageable) {
 
-        return analysisRepository.findAll(pageable).map(analysisMapper::toResponse);
+        return analysisRepository.findAll(pageable)
+                .map(analysisMapper::toResponse);
     }
+
     public Page<ContractAnalysisResponse> findByContract(UUID contractId, Pageable pageable) {
 
         return analysisRepository
                 .findByContract_Id(contractId, pageable)
                 .map(analysisMapper::toResponse);
     }
+
     public ContractAnalysisResponse findLatestByContract(UUID contractId) {
 
         return analysisRepository
                 .findFirstByContract_IdOrderByCreatedAtDesc(contractId)
                 .map(analysisMapper::toResponse)
-                .orElseThrow(() -> new NoSuchElementException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "No analysis found for contract: " + contractId
                 ));
     }
@@ -73,10 +77,12 @@ public class ContractAnalysisService {
 
         return analysisRepository.countByRiskLevel(riskLevel);
     }
+
     public long countByContract(UUID contractId) {
 
         return analysisRepository.countByContract_Id(contractId);
     }
+
     public boolean existsByContract(UUID contractId) {
 
         return analysisRepository.existsByContract_Id(contractId);

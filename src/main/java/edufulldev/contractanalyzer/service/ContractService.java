@@ -6,6 +6,8 @@ import edufulldev.contractanalyzer.domain.enums.ContractStatus;
 import edufulldev.contractanalyzer.dto.contract.ContractRequest;
 import edufulldev.contractanalyzer.dto.contract.ContractResponse;
 import edufulldev.contractanalyzer.dto.contract.ContractUpdateRequest;
+import edufulldev.contractanalyzer.exception.BusinessRuleException;
+import edufulldev.contractanalyzer.exception.ResourceNotFoundException;
 import edufulldev.contractanalyzer.mapper.ContractMapper;
 import edufulldev.contractanalyzer.repository.CompanyRepository;
 import edufulldev.contractanalyzer.repository.ContractRepository;
@@ -20,7 +22,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.UUID;
 
 @Slf4j
@@ -38,7 +39,7 @@ public class ContractService {
 
         Company company = companyRepository
                 .findById(request.companyId())
-                .orElseThrow(() -> new NoSuchElementException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Company not found with ID: "
                                 + request.companyId()
                 ));
@@ -52,21 +53,21 @@ public class ContractService {
                 request.startDate(),
                 request.endDate()
         );
-        Contract savedContract = contractRepository.save(contract);
 
+        Contract savedContract = contractRepository.save(contract);
         log.info("Contract created. ID: {}", savedContract.getId());
 
         return contractMapper.toResponse(savedContract);
     }
 
     public ContractResponse findById(UUID id) {
-
         return contractMapper.toResponse(findContractOrThrow(id));
     }
 
     public Page<ContractResponse> findAll(Pageable pageable) {
 
-        return contractRepository.findAll(pageable).map(contractMapper::toResponse);
+        return contractRepository.findAll(pageable)
+                .map(contractMapper::toResponse);
     }
 
     public Page<ContractResponse> findByCompany(UUID companyId, Pageable pageable) {
@@ -75,12 +76,14 @@ public class ContractService {
                 .findByCompany_Id(companyId, pageable)
                 .map(contractMapper::toResponse);
     }
+
     public Page<ContractResponse> findByStatus(ContractStatus status, Pageable pageable) {
 
         return contractRepository
                 .findByStatus(status, pageable)
                 .map(contractMapper::toResponse);
     }
+
     public Page<ContractResponse> searchByTitle(String title, Pageable pageable) {
 
         return contractRepository
@@ -101,8 +104,8 @@ public class ContractService {
                 request.startDate(),
                 request.endDate()
         );
-        contractRepository.flush();
 
+        contractRepository.flush();
         log.info("Contract updated. ID: {}", id);
 
         return contractMapper.toResponse(contract);
@@ -114,7 +117,6 @@ public class ContractService {
         Contract contract = findContractOrThrow(id);
         contract.activate();
         contractRepository.flush();
-
         log.info("Contract activated. ID: {}", id);
 
         return contractMapper.toResponse(contract);
@@ -157,13 +159,14 @@ public class ContractService {
     public List<ContractResponse> findExpiringInDays(int days) {
 
         if (days < 0) {
-            throw new IllegalArgumentException("Days cannot be negative");
+            throw new BusinessRuleException("Days cannot be negative");
         }
 
-        return contractMapper.toResponseList(
-                contractRepository.findContractsExpiringInDays(days));
+        return contractMapper.toResponseList(contractRepository.findContractsExpiringInDays(days));
     }
+
     public long countByStatus(ContractStatus status) {
+
         return contractRepository.countByStatus(status);
     }
 
@@ -175,6 +178,8 @@ public class ContractService {
     private Contract findContractOrThrow(UUID id) {
 
         return contractRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Contract not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Contract not found with ID: " + id
+                ));
     }
 }

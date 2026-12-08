@@ -1,6 +1,8 @@
 package edufulldev.contractanalyzer.domain.entity;
 
 import edufulldev.contractanalyzer.domain.enums.ContractStatus;
+import edufulldev.contractanalyzer.exception.BusinessRuleException;
+import edufulldev.contractanalyzer.exception.InvalidStatusTransitionException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -10,6 +12,7 @@ import org.hibernate.annotations.Nationalized;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -76,6 +79,7 @@ public class Contract {
             LocalDate startDate,
             LocalDate endDate
     ) {
+
         validateDates(startDate, endDate);
         validateValue(contractValue);
 
@@ -97,10 +101,13 @@ public class Contract {
             LocalDate startDate,
             LocalDate endDate
     ) {
+
         if (status == ContractStatus.CANCELLED
                 || status == ContractStatus.EXPIRED) {
-            throw new IllegalStateException(
-                    "Contract cannot be updated in its current status"
+
+            throw new InvalidStatusTransitionException(
+                    "Contract cannot be updated in its current status: "
+                            + status
             );
         }
 
@@ -116,14 +123,16 @@ public class Contract {
     }
 
     public void activate() {
+
         if (status != ContractStatus.DRAFT) {
-            throw new IllegalStateException(
-                    "Only draft contracts can be activated"
+            throw new InvalidStatusTransitionException(
+                    "Only draft contracts can be activated. Current status: "
+                            + status
             );
         }
 
         if (isExpired()) {
-            throw new IllegalStateException(
+            throw new InvalidStatusTransitionException(
                     "Expired contracts cannot be activated"
             );
         }
@@ -132,10 +141,13 @@ public class Contract {
     }
 
     public void cancel() {
+
         if (status != ContractStatus.DRAFT
                 && status != ContractStatus.ACTIVE) {
-            throw new IllegalStateException(
-                    "Contract cannot be cancelled in its current status"
+
+            throw new InvalidStatusTransitionException(
+                    "Contract cannot be cancelled in its current status: "
+                            + status
             );
         }
 
@@ -143,14 +155,16 @@ public class Contract {
     }
 
     public void expire() {
+
         if (status != ContractStatus.ACTIVE) {
-            throw new IllegalStateException(
-                    "Only active contracts can expire"
+            throw new InvalidStatusTransitionException(
+                    "Only active contracts can expire. Current status: "
+                            + status
             );
         }
 
         if (!isExpired()) {
-            throw new IllegalStateException(
+            throw new InvalidStatusTransitionException(
                     "Contract has not expired yet"
             );
         }
@@ -159,29 +173,34 @@ public class Contract {
     }
 
     public boolean isExpired() {
-        return endDate.isBefore(LocalDate.now());
+
+        return endDate.isBefore(
+                LocalDate.now(ZoneOffset.UTC)
+        );
     }
 
     private void validateDates(
             LocalDate startDate,
             LocalDate endDate
     ) {
+
         if (startDate == null || endDate == null) {
-            throw new IllegalArgumentException(
+            throw new BusinessRuleException(
                     "Contract dates are required"
             );
         }
 
         if (endDate.isBefore(startDate)) {
-            throw new IllegalArgumentException(
+            throw new BusinessRuleException(
                     "End date cannot be before start date"
             );
         }
     }
 
     private void validateValue(BigDecimal value) {
+
         if (value == null || value.signum() < 0) {
-            throw new IllegalArgumentException(
+            throw new BusinessRuleException(
                     "Contract value cannot be null or negative"
             );
         }
@@ -189,13 +208,16 @@ public class Contract {
 
     @PrePersist
     protected void onCreate() {
+
         Instant now = Instant.now();
+
         this.createdAt = now;
         this.updatedAt = now;
     }
 
     @PreUpdate
     protected void onUpdate() {
+
         this.updatedAt = Instant.now();
     }
 }

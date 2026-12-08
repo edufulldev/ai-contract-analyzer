@@ -25,14 +25,16 @@ spring:
   jpa:
     open-in-view: false
     show-sql: false
-
     hibernate:
       ddl-auto: validate
-
     properties:
       hibernate:
         default_schema: contract_analyzer
         format_sql: true
+        jdbc:
+          time_zone: UTC
+        type:
+          preferred_instant_jdbc_type: TIMESTAMP
 
   flyway:
     enabled: true

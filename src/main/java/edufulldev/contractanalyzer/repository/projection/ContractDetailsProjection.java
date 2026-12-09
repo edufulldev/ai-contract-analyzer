@@ -1,8 +1,10 @@
 package edufulldev.contractanalyzer.repository.projection;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 public interface ContractDetailsProjection {
@@ -18,6 +20,28 @@ public interface ContractDetailsProjection {
     String getCompanyName();
     String getCompanyDocument();
     Integer getDaysUntilExpiration();
-    LocalDateTime getCreatedAt();
-    LocalDateTime getUpdatedAt();
+
+    @JsonIgnore
+    String getCreatedAtUtc();
+
+    @JsonIgnore
+    String getUpdatedAtUtc();
+
+    default Instant getCreatedAt() {
+
+        String value = getCreatedAtUtc();
+
+        return value == null
+                ? null
+                : Instant.parse(value);
+    }
+
+    default Instant getUpdatedAt() {
+
+        String value = getUpdatedAtUtc();
+
+        return value == null
+                ? null
+                : Instant.parse(value);
+    }
 }

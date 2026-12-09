@@ -27,8 +27,10 @@ public interface ReportRepository extends Repository<Contract, UUID> {
                 company_name AS companyName,
                 company_document AS companyDocument,
                 days_until_expiration AS daysUntilExpiration,
-                created_at AS createdAt,
-                updated_at AS updatedAt
+                CONVERT(VARCHAR(33), created_at, 126) + 'Z'
+                    AS createdAtUtc,
+                CONVERT(VARCHAR(33), updated_at, 126) + 'Z'
+                    AS updatedAtUtc
             FROM contract_analyzer.vw_contract_details
             ORDER BY created_at DESC
             """, nativeQuery = true)
@@ -61,7 +63,14 @@ public interface ReportRepository extends Repository<Contract, UUID> {
                 low_risk_analyses AS lowRiskAnalyses,
                 medium_risk_analyses AS mediumRiskAnalyses,
                 high_risk_analyses AS highRiskAnalyses,
-                last_analysis_at AS lastAnalysisAt
+                CASE
+                    WHEN last_analysis_at IS NULL THEN NULL
+                    ELSE CONVERT(
+                        VARCHAR(33),
+                        last_analysis_at,
+                        126
+                    ) + 'Z'
+                END AS lastAnalysisAtUtc
             FROM contract_analyzer.vw_contract_risk_summary
             ORDER BY high_risk_analyses DESC, contract_title
             """, nativeQuery = true)

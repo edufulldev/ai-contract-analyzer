@@ -1,6 +1,8 @@
 package edufulldev.contractanalyzer.repository.projection;
 
-import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import java.time.Instant;
 import java.util.UUID;
 
 public interface ContractRiskSummaryProjection {
@@ -16,5 +18,15 @@ public interface ContractRiskSummaryProjection {
     Integer getMediumRiskAnalyses();
     Integer getHighRiskAnalyses();
 
-    LocalDateTime getLastAnalysisAt();
+    @JsonIgnore
+    String getLastAnalysisAtUtc();
+
+    default Instant getLastAnalysisAt() {
+
+        String value = getLastAnalysisAtUtc();
+
+        return value == null
+                ? null
+                : Instant.parse(value);
+    }
 }

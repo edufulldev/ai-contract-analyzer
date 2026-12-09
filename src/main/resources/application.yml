@@ -25,8 +25,10 @@ spring:
   jpa:
     open-in-view: false
     show-sql: false
+
     hibernate:
       ddl-auto: validate
+
     properties:
       hibernate:
         default_schema: contract_analyzer
@@ -49,8 +51,10 @@ spring:
   ai:
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+
       init:
         pull-model-strategy: never
+
       chat:
         options:
           model: ${OLLAMA_MODEL:qwen2.5:3b}
@@ -59,6 +63,7 @@ spring:
           num-ctx: 8192
           format: json
 
+# Spring Boot Actuator and Observability
 management:
   endpoints:
     web:
@@ -68,6 +73,8 @@ management:
   endpoint:
     health:
       show-details: always
+      probes:
+        enabled: true
 
   health:
     livenessstate:
@@ -75,15 +82,51 @@ management:
     readinessstate:
       enabled: true
 
-springdoc:
-  swagger-ui:
-    path: /swagger-ui.html
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+    os:
+      enabled: true
 
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+# Application Information
+info:
+  app:
+    name: AI Contract Analyzer
+    description: AI-powered contract management and risk analysis
+    version: 1.0.0
+    author: Eduardo César
+    java-version: 21
+    database: Microsoft SQL Server
+    ai-provider: Ollama
+    ai-model: ${OLLAMA_MODEL:qwen2.5:3b}
+    repository: https://github.com/edufulldev/ai-contract-analyzer
+
+# Swagger and OpenAPI Documentation
+springdoc:
   api-docs:
+    enabled: true
     path: /v3/api-docs
 
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
+    try-it-out-enabled: true
+
+# Application Logging
 logging:
   level:
     root: INFO
+    edufulldev.contractanalyzer: INFO
     org.hibernate.SQL: INFO
+    org.hibernate.orm.jdbc.bind: OFF
     org.flywaydb: INFO
+    org.springframework.ai: INFO

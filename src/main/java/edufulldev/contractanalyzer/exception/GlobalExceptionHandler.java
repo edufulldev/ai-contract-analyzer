@@ -20,7 +20,16 @@ import java.util.Map;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ProblemDetail handleResourceNotFound(ResourceNotFoundException exception, HttpServletRequest request) {
+    public ProblemDetail handleResourceNotFound(
+            ResourceNotFoundException exception,
+            HttpServletRequest request
+    ) {
+
+        log.debug(
+                "Resource not found. Method: {}, Path: {}, Status: 404",
+                request.getMethod(),
+                request.getRequestURI()
+        );
 
         return buildProblemDetail(
                 HttpStatus.NOT_FOUND,
@@ -36,6 +45,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpServletRequest request
     ) {
 
+        logClientError(exception, request, HttpStatus.CONFLICT);
+
         return buildProblemDetail(
                 HttpStatus.CONFLICT,
                 "Duplicate resource",
@@ -43,11 +54,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 request
         );
     }
+
     @ExceptionHandler(BusinessRuleException.class)
     public ProblemDetail handleBusinessRule(
             BusinessRuleException exception,
             HttpServletRequest request
     ) {
+
+        logClientError(exception, request, HttpStatus.BAD_REQUEST);
+
         return buildProblemDetail(
                 HttpStatus.BAD_REQUEST,
                 "Business rule violation",
@@ -55,11 +70,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 request
         );
     }
+
     @ExceptionHandler(InvalidStatusTransitionException.class)
     public ProblemDetail handleInvalidStatusTransition(
             InvalidStatusTransitionException exception,
             HttpServletRequest request
     ) {
+
+        logClientError(exception, request, HttpStatus.CONFLICT);
+
         return buildProblemDetail(
                 HttpStatus.CONFLICT,
                 "Invalid status transition",
@@ -67,16 +86,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 request
         );
     }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataIntegrityViolation(
             DataIntegrityViolationException exception,
             HttpServletRequest request
     ) {
-        log.warn(
-                "Data integrity violation at {}",
-                request.getRequestURI(),
-                exception
-        );
+
+        logClientError(exception, request, HttpStatus.CONFLICT);
+
         return buildProblemDetail(
                 HttpStatus.CONFLICT,
                 "Data integrity violation",
@@ -84,6 +102,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 request
         );
     }
+
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException exception,
@@ -91,6 +110,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatusCode status,
             WebRequest request
     ) {
+
         List<Map<String, String>> errors = exception
                 .getBindingResult()
                 .getFieldErrors()
@@ -102,6 +122,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                 : "Invalid value"
                 ))
                 .toList();
+
+        log.warn(
+                "Request validation failed. Status: {}, Invalid fields: {}",
+                status.value(),
+                errors.stream()
+                        .map(error -> error.get("field"))
+                        .distinct()
+                        .toList()
+        );
+
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST,
                 "One or more fields are invalid"
@@ -119,32 +149,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 request
         );
     }
-    @ExceptionHandler(Exception.class)
-    public ProblemDetail handleUnexpectedException(
-            Exception exception,
-            HttpServletRequest request
-    ) {
-        log.error(
-                "Unexpected error at {}",
-                request.getRequestURI(),
-                exception
-        );
-        return buildProblemDetail(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "Internal server error",
-                "An unexpected error occurred",
-                request
-        );
-    }
+
     @ExceptionHandler(AiIntegrationException.class)
     public ProblemDetail handleAiIntegrationException(
-            AiIntegrationException ex,
-            HttpServletRequest request) {
+            AiIntegrationException exception,
+            HttpServletRequest request
+    ) {
 
-        log.error(
-                "AI integration failed. Path: {}, Exception: {}",
-                request.getRequestURI(),
-                ex.getClass().getSimpleName()
+        logServerError(
+                exception,
+                request,
+                HttpStatus.BAD_GATEWAY
         );
 
         return buildProblemDetail(
@@ -157,10 +172,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AiInvalidResponseException.class)
     public ProblemDetail handleAiInvalidResponseException(
-            AiInvalidResponseException ex,
-            HttpServletRequest request) {
+            AiInvalidResponseException exception,
+            HttpServletRequest request
+    ) {
 
-        log.warn("AI returned an invalid response");
+        log.warn(
+                "Invalid AI response. Method: {}, Path: {}, Status: 502, Exception: {}",
+                request.getMethod(),
+                request.getRequestURI(),
+                exception.getClass().getSimpleName()
+        );
 
         return buildProblemDetail(
                 HttpStatus.BAD_GATEWAY,
@@ -170,13 +191,75 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         );
     }
 
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleUnexpectedException(
+            Exception exception,
+            HttpServletRequest request
+    ) {
+
+        logServerError(
+                exception,
+                request,
+                HttpStatus.INTERNAL_SERVER_ERROR
+        );
+
+        return buildProblemDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Internal server error",
+                "An unexpected error occurred",
+                request
+        );
+    }
+
+    private void logClientError(
+            Exception exception,
+            HttpServletRequest request,
+            HttpStatus status
+    ) {
+
+        log.warn(
+                "Request failed. Method: {}, Path: {}, Status: {}, Exception: {}",
+                request.getMethod(),
+                request.getRequestURI(),
+                status.value(),
+                exception.getClass().getSimpleName()
+        );
+    }
+
+    private void logServerError(
+            Exception exception,
+            HttpServletRequest request,
+            HttpStatus status
+    ) {
+
+        Throwable rootCause = exception;
+
+        while (rootCause.getCause() != null
+                && rootCause.getCause() != rootCause) {
+
+            rootCause = rootCause.getCause();
+        }
+
+        log.error(
+                "Server error. Method: {}, Path: {}, Status: {}, Exception: {}, Cause: {}",
+                request.getMethod(),
+                request.getRequestURI(),
+                status.value(),
+                exception.getClass().getSimpleName(),
+                rootCause.getClass().getSimpleName()
+        );
+    }
+
     private ProblemDetail buildProblemDetail(
             HttpStatus status,
             String title,
             String detail,
             HttpServletRequest request
     ) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+
+        ProblemDetail problem =
+                ProblemDetail.forStatusAndDetail(status, detail);
+
         problem.setTitle(title);
         problem.setInstance(URI.create(request.getRequestURI()));
         problem.setProperty("timestamp", Instant.now());

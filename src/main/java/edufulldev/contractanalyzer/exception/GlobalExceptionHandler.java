@@ -136,6 +136,39 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 request
         );
     }
+    @ExceptionHandler(AiIntegrationException.class)
+    public ProblemDetail handleAiIntegrationException(
+            AiIntegrationException ex,
+            HttpServletRequest request) {
+
+        log.error(
+                "AI integration failed. Path: {}, Exception: {}",
+                request.getRequestURI(),
+                ex.getClass().getSimpleName()
+        );
+
+        return buildProblemDetail(
+                HttpStatus.BAD_GATEWAY,
+                "AI integration error",
+                "Unable to complete the AI analysis",
+                request
+        );
+    }
+
+    @ExceptionHandler(AiInvalidResponseException.class)
+    public ProblemDetail handleAiInvalidResponseException(
+            AiInvalidResponseException ex,
+            HttpServletRequest request) {
+
+        log.warn("AI returned an invalid response");
+
+        return buildProblemDetail(
+                HttpStatus.BAD_GATEWAY,
+                "Invalid AI response",
+                "The AI provider returned an invalid analysis",
+                request
+        );
+    }
 
     private ProblemDetail buildProblemDetail(
             HttpStatus status,

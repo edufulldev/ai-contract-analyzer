@@ -48,13 +48,16 @@ spring:
 
   ai:
     ollama:
-      base-url: http://localhost:11434
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       init:
         pull-model-strategy: never
       chat:
         options:
-          model: qwen2.5:3b
+          model: ${OLLAMA_MODEL:qwen2.5:3b}
           temperature: 0.2
+          num-predict: 1024
+          num-ctx: 8192
+          format: json
 
 management:
   endpoints:

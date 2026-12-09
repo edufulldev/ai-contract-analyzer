@@ -14,7 +14,9 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
-
+import edufulldev.contractanalyzer.dto.analysis.ContractAnalysisResponse;
+import edufulldev.contractanalyzer.service.ContractAnalysisService;
+import java.net.URI;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
@@ -25,7 +27,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ContractController {
 
+
     private final ContractService contractService;
+    private final ContractAnalysisService contractAnalysisService;
 
     @PostMapping
     public ResponseEntity<ContractResponse> create(
@@ -130,5 +134,20 @@ public class ContractController {
     ) {
 
         return ResponseEntity.ok(contractService.sumValueByStatus(status));
+    }
+    @PostMapping("/{id}/analyze")
+    public ResponseEntity<ContractAnalysisResponse> analyzeContract(
+            @PathVariable UUID id) {
+
+        ContractAnalysisResponse response =
+                contractAnalysisService.analyzeContract(id);
+
+        URI location = URI.create(
+                "/api/analyses/" + response.id()
+        );
+
+        return ResponseEntity
+                .created(location)
+                .body(response);
     }
 }

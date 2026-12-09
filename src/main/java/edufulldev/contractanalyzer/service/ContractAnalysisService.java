@@ -11,7 +11,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import edufulldev.contractanalyzer.domain.entity.Contract;
+import edufulldev.contractanalyzer.domain.entity.ContractAnalysis;
+import edufulldev.contractanalyzer.dto.ia.AiContractAnalysisResponse;
+import edufulldev.contractanalyzer.repository.ContractRepository;
+import org.springframework.transaction.annotation.Propagation;
 import java.util.List;
 import java.util.UUID;
 
@@ -23,6 +27,8 @@ public class ContractAnalysisService {
 
     private final ContractAnalysisRepository analysisRepository;
     private final ContractAnalysisMapper analysisMapper;
+    private final ContractRepository contractRepository;
+    private final ContractAiService contractAiService;
 
     public ContractAnalysisResponse findById(UUID id) {
 
@@ -86,5 +92,39 @@ public class ContractAnalysisService {
     public boolean existsByContract(UUID contractId) {
 
         return analysisRepository.existsByContract_Id(contractId);
+    }
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public ContractAnalysisResponse analyzeContract(UUID contractId) {
+
+        log.info("Requesting AI analysis for contract: {}", contractId);
+
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Contract not found: " + contractId
+                ));
+
+        AiContractAnalysisResponse aiResponse =
+                contractAiService.analyze(contract);
+
+        ContractAnalysis analysis = new ContractAnalysis(
+                contract,
+                aiResponse.summary(),
+                aiResponse.riskLevel(),
+                aiResponse.identifiedRisks(),
+                aiResponse.recommendations(),
+                contractAiService.getModelName()
+        );
+
+        ContractAnalysis savedAnalysis =
+                analysisRepository.save(analysis);
+
+        log.info(
+                "Contract analysis persisted. Analysis ID: {}, Contract ID: {}, Risk: {}",
+                savedAnalysis.getId(),
+                contractId,
+                savedAnalysis.getRiskLevel()
+        );
+
+        return analysisMapper.toResponse(savedAnalysis);
     }
 }

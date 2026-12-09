@@ -100,6 +100,27 @@ The initial database model consists of three main entities:
 | Contracts | Contract information and content |
 | Contract Analyses | AI-generated analysis results |
 
+## API Documentation and Observability
+
+- Interactive API documentation with Swagger UI and OpenAPI.
+- 36 documented REST endpoints.
+- Spring Boot Actuator health, liveness and readiness probes.
+- Application and JVM monitoring with Micrometer.
+- Custom AI metrics for requests, successes, failures, processing duration and risk classification.
+- Standardized UTC timestamps using Java Instant.
+- Centralized exception handling with ProblemDetail.
+- Standardized logging with sensitive data exposure reduction.
+
+### Monitoring Endpoints
+
+| Endpoint | Description |
+|---|---|
+| `/swagger-ui.html` | Interactive API documentation |
+| `/v3/api-docs` | OpenAPI specification |
+| `/actuator/health` | Application health |
+| `/actuator/info` | Application information |
+| `/actuator/metrics` | Application and AI metrics |
+
 ## Development Roadmap
 
 - [x] Project initialization
